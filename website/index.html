@@ -83,8 +83,9 @@
           <article class="card">
             <div class="card-top"><h3>Zune GUI</h3><span class="pill">Desktop app</span></div>
             <p>A graphical Zune experience. No terminal needed after installation.</p>
-            <span class="code">Linux GUI installer — coming soon</span>
-            <div class="soon">Packages will be published with signed release builds.</div>
+            <a class="button primary" href="https://github.com/ItsTheOliver2/zune/releases/latest/download/Zune-x86_64.AppImage">Download Linux AppImage</a>
+            <div class="soon">x86_64 AppImage · Make it executable, then launch it.</div>
+            <span class="code">chmod +x Zune-x86_64.AppImage && ./Zune-x86_64.AppImage</span>
           </article>
           <article class="card">
             <div class="card-top"><h3>Zune CLI</h3><span class="pill">Native binary</span></div>
@@ -111,7 +112,7 @@
           </article>
         </div>
       </div>
-      <div class="note">Install commands will be published once release binaries and install scripts are ready. We won't show a curl command that downloads a placeholder or an unverified executable.</div>
+      <div class="note">The Linux GUI is distributed as an x86_64 AppImage. The first download will be available after the first tagged release is published. Windows packages and CLI downloads are still in development.</div>
     </section>
 
     <section class="section wrap">
@@ -123,7 +124,7 @@
       </div>
     </section>
   </main>
-  <footer class="wrap"><span>© Zune contributors · MIT</span><span>Early development — downloads aren't available yet.</span></footer>
+  <footer class="wrap"><span>© Zune contributors · MIT</span><span>Early development · Linux GUI AppImage packaging is being prepared.</span></footer>
   <script>
     const tabs = [...document.querySelectorAll('[role="tab"]')];
     const panels = [document.querySelector('#linux-panel'), document.querySelector('#windows-panel')];
