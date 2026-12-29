@@ -2,6 +2,8 @@ name: Linux AppImage
 
 on:
   push:
+    branches:
+      - feature/linux-appimage
     tags:
       - "v*"
   workflow_dispatch:
