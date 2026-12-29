@@ -11,12 +11,13 @@ while (await Console.In.ReadLineAsync() is { } line)
 static async Task HandleRequestAsync(string line, ByteTokenizer tokenizer)
 {
     JsonElement? requestId = null;
-
     try
     {
         using var document = JsonDocument.Parse(line);
         var root = document.RootElement;
-        requestId = root.TryGetProperty("id", out var id) ? id.Clone() : JsonDocument.Parse("null").RootElement.Clone();
+        requestId = root.TryGetProperty("id", out var id)
+            ? id.Clone()
+            : JsonDocument.Parse("null").RootElement.Clone();
 
         var method = root.GetProperty("method").GetString()
             ?? throw new ArgumentException("The method field must be a string.");
@@ -26,12 +27,7 @@ static async Task HandleRequestAsync(string line, ByteTokenizer tokenizer)
 
         object result = method switch
         {
-            "core.ping" => new
-            {
-                status = "ok",
-                version = "0.1.0-dev",
-                runtime = ".NET 10",
-            },
+            "core.ping" => new { status = "ok", version = "0.1.0-dev", runtime = ".NET 10" },
             "model.info" => new
             {
                 available = false,
@@ -48,8 +44,7 @@ static async Task HandleRequestAsync(string line, ByteTokenizer tokenizer)
     {
         await WriteResponseAsync(new
         {
-            jsonrpc = "2.0",
-            id = requestId,
+            jsonrpc = "2.0", id = requestId,
             error = new { code = -32601, message = exception.Message },
         });
     }
@@ -59,8 +54,7 @@ static async Task HandleRequestAsync(string line, ByteTokenizer tokenizer)
     {
         await WriteResponseAsync(new
         {
-            jsonrpc = "2.0",
-            id = requestId,
+            jsonrpc = "2.0", id = requestId,
             error = new { code = -32602, message = exception.Message },
         });
     }
@@ -77,8 +71,7 @@ static object Encode(JsonElement parameters, ByteTokenizer tokenizer)
 
 static object Decode(JsonElement parameters, ByteTokenizer tokenizer)
 {
-    var tokens = parameters.GetProperty("tokens").EnumerateArray()
-        .Select(value => value.GetInt32());
+    var tokens = parameters.GetProperty("tokens").EnumerateArray().Select(value => value.GetInt32());
     return new { text = tokenizer.Decode(tokens) };
 }
 
@@ -88,5 +81,4 @@ static async Task WriteResponseAsync<T>(T response)
     await Console.Out.FlushAsync();
 }
 
-sealed class UnknownMethodException(string method)
-    : Exception($"Unknown method: {method}");
+sealed class UnknownMethodException(string method) : Exception($"Unknown method: {method}");
