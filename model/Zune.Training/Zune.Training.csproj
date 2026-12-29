@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../tokenizer/Zune.Tokenizer/Zune.Tokenizer.csproj" />
+    <ProjectReference Include="../Zune.Model/Zune.Model.csproj" />
   </ItemGroup>
 </Project>
