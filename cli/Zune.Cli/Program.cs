@@ -148,6 +148,7 @@ static string Generate(string checkpoint, string prompt, int maximumNewTokens)
 
     for (int i = 0; i < maximumNewTokens; i++)
     {
+        using var disposeScope = NewDisposeScope();
         int[] context = generated.TakeLast(loaded.Config.MaximumSequenceLength).ToArray();
         using var input = tensor(context.Select(value => (long)value).ToArray(), dtype: ScalarType.Int64)
             .reshape(1, context.Length);
