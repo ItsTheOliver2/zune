@@ -1,34 +1,46 @@
 # Zune architecture
 
-## Product split
+## Product boundary
 
-Zune has two major parts:
+Zune is an assistant application built around Zune model releases. The official Zune app loads Zune models only; it is not a multi-provider frontend for third-party AI services.
 
-1. **Zune Assistant** — the user-facing application, conversation orchestration, memory, tools, permissions, and APIs.
-2. **Zune Model** — tokenizer, model architecture, training pipeline, evaluation, and model releases.
+The project supports two deployment shapes:
 
-The assistant must remain useful with third-party model backends while Zune's own model is under development.
+- **Local:** the Rust desktop app and C# model runtime run on the user's machine.
+- **Self-hosted:** the same C# core libraries run in a service controlled by the operator, with authenticated clients connecting remotely.
 
-## Runtime model
+Private experimental model builds may be distributed separately to trusted testers. Their distribution and access controls are separate from the public model release process.
 
-Clients communicate with a stable Zune Core API. Core selects a configured inference provider:
+## Components
 
-- local runtime on the user's device;
-- remote runtime on a server controlled by the user.
+- `core/Zune.Core` — process host, protocol, and future conversation orchestration.
+- `core/Zune.Model` — model architecture, training, checkpoints, and generation.
+- `core/Zune.Tokenizer` — tokenization and detokenization.
+- `core/Zune.Training` — training and evaluation workflows.
+- `gui/zune-desktop` — Rust desktop application.
+- `cli/Zune.Cli` — future command-line client.
+- `server/` — future self-hosted service using the same core libraries.
+- `docs/` — architecture decisions and developer documentation.
 
-The client should not need to know which runtime produced a response.
+## Process boundary
 
-## Personality and configuration
+The GUI must not contain model implementation details. It communicates with the C# core through a versioned protocol. The initial local transport is newline-delimited JSON-RPC over standard input/output, with the Rust app responsible for launching and supervising the core process.
 
-Default behavior is neutral. Users can configure tone, response style, system instructions, and other preferences. Configuration must be explicit and inspectable.
+This separation lets the CLI and future server reuse the same model runtime without embedding a second implementation.
 
-## Privacy
+## Model implementation
 
-Memory should be opt-in and user-controlled. Local deployment should keep data local by default. Remote deployment must clearly identify where conversation data is processed and stored.
+The original model is being reimplemented in C# on .NET 10. TorchSharp/LibTorch is the leading tensor and automatic-differentiation candidate, pending validation of its API stability, runtime packaging, and GPU support. The earlier Python implementation is retained as a research prototype, not the target production runtime.
 
-## Model strategy
+The first architecture will remain a small decoder-only Transformer trained with next-token prediction. Model quality claims must be supported by held-out evaluations and reproducible benchmarks.
 
-Start by integrating existing open-weight models. In parallel, develop Zune's own tokenizer and a small decoder-only Transformer as an educational and experimental baseline. Do not promise competitive general-purpose capability until evaluation supports it.
+## Personality and safety
+
+The default assistant personality is neutral and user-configurable. Different Zune model releases may have different documented behavior and intended audiences. Experimental releases must not silently change the behavior or safety configuration of the public release.
+
+## Privacy and deployment
+
+Local deployment keeps inference and conversation data on the user's device by default. A self-hosted deployment must clearly identify where prompts, outputs, logs, and optional memory are processed and stored. Telemetry is opt-in.
 
 ## Licensing
 
