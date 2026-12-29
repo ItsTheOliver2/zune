@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>zune</AssemblyName>
+    <RootNamespace>Zune.Cli</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../model/Zune.Model/Zune.Model.csproj" />
+    <ProjectReference Include="../../model/Zune.Training/Zune.Training.csproj" />
+    <ProjectReference Include="../../model/tokenizer/Zune.Tokenizer/Zune.Tokenizer.csproj" />
+  </ItemGroup>
+</Project>
