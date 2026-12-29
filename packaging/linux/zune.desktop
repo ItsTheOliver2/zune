@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Zune
+Comment=Your AI. Your machine. Your models.
+Exec=zune-desktop
+Icon=zune
+Categories=Utility;Office;
+Terminal=false
+StartupWMClass=zune-desktop

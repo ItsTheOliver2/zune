@@ -1,9 +1,16 @@
 name: Linux AppImage
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/linux-appimage.yml"
+      - "gui/zune-desktop/**"
+      - "packaging/linux/**"
   push:
     branches:
+      - main
       - feature/linux-appimage
+      - feature/appimage-source
     tags:
       - "v*"
   workflow_dispatch:
@@ -30,45 +37,18 @@ jobs:
       - name: Build desktop application
         run: cargo build --release --manifest-path gui/zune-desktop/Cargo.toml
 
-      - name: Prepare AppDir
-        run: |
-          mkdir -p AppDir/usr/share/icons/hicolor/scalable/apps
-          cat > zune.desktop <<'EOF'
-          [Desktop Entry]
-          Type=Application
-          Name=Zune
-          Comment=Your AI. Your machine. Your models.
-          Exec=zune-desktop
-          Icon=zune
-          Categories=Utility;Office;
-          Terminal=false
-          StartupWMClass=zune-desktop
-          EOF
-          cat > zune.svg <<'EOF'
-          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-            <rect x="8" y="8" width="240" height="240" rx="64" fill="#a7f36b"/>
-            <path d="M66 76h124v23l-82 82h84v25H66v-23l82-82H66z" fill="#11150d"/>
-          </svg>
-          EOF
-          cp zune.svg AppDir/usr/share/icons/hicolor/scalable/apps/zune.svg
-          cp zune.desktop AppDir/zune.desktop
-
       - name: Install linuxdeploy and appimagetool
         run: |
           curl -L --fail -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
           curl -L --fail -o appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x linuxdeploy.AppImage appimagetool.AppImage
-          echo "$PWD" >> "$GITHUB_PATH"
 
-      - name: Bundle application into AppImage
+      - name: Build AppImage from repository packaging sources
         env:
-          APPIMAGETOOL: ${{ github.workspace }}/appimagetool.AppImage
           APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: |
-          ./linuxdeploy.AppImage --appimage-extract-and-run --appdir AppDir --executable gui/zune-desktop/target/release/zune-desktop --desktop-file zune.desktop --icon-file zune.svg --output appimage
-          test -f Zune-x86_64.AppImage
-          chmod +x Zune-x86_64.AppImage
-          file Zune-x86_64.AppImage
+          LINUXDEPLOY: ${{ github.workspace }}/linuxdeploy.AppImage
+          APPIMAGETOOL: ${{ github.workspace }}/appimagetool.AppImage
+        run: bash packaging/linux/build-appimage.sh
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
