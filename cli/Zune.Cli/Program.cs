@@ -1,5 +1,4 @@
 using System.Globalization;
-using TorchSharp;
 using static TorchSharp.torch;
 using Zune.Model;
 using Zune.Tokenizer;
@@ -37,7 +36,9 @@ try
             if (args.Length >= 3 && args[1] == "info")
             {
                 string path = args[2];
-                var (_, config) = ModelCheckpoint.Load(path);
+                var loaded = ModelCheckpoint.Load(path);
+                using var model = loaded.Model;
+                ModelConfig config = loaded.Config;
                 Console.WriteLine($"Checkpoint: {Path.GetFullPath(path)}");
                 Console.WriteLine($"Vocabulary: {config.VocabularySize}");
                 Console.WriteLine($"Embedding: {config.EmbeddingDimension}");
@@ -139,31 +140,29 @@ static string Generate(string checkpoint, string prompt, int maximumNewTokens)
     ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
     ArgumentOutOfRangeException.ThrowIfNegative(maximumNewTokens);
 
-    var (model, config) = ModelCheckpoint.Load(checkpoint);
-    using (model)
-    using (var noGrad = no_grad())
+    var loaded = ModelCheckpoint.Load(checkpoint);
+    using var model = loaded.Model;
+    using var noGrad = no_grad();
+    var tokenizer = new ByteTokenizer();
+    var generated = tokenizer.Encode(prompt, addBos: true).ToList();
+
+    for (int i = 0; i < maximumNewTokens; i++)
     {
-        var tokenizer = new ByteTokenizer();
-        var generated = tokenizer.Encode(prompt, addBos: true).ToList();
+        int[] context = generated.TakeLast(loaded.Config.MaximumSequenceLength).ToArray();
+        using var input = tensor(context.Select(value => (long)value).ToArray(), dtype: ScalarType.Int64)
+            .reshape(1, context.Length);
+        using var logits = model.forward(input);
+        using var lastPosition = logits.select(0, 0).select(0, logits.shape[1] - 1);
+        using var nextToken = lastPosition.argmax();
+        int nextId = checked((int)nextToken.item<long>());
 
-        for (int i = 0; i < maximumNewTokens; i++)
-        {
-            int[] context = generated.TakeLast(config.MaximumSequenceLength).ToArray();
-            using var input = tensor(context.Select(value => (long)value).ToArray(), dtype: ScalarType.Int64)
-                .reshape(1, context.Length);
-            using var logits = model.forward(input);
-            using var lastPosition = logits.select(0, 0).select(0, logits.shape[1] - 1);
-            using var nextToken = lastPosition.argmax();
-            int nextId = checked((int)nextToken.item<long>());
+        if (nextId == ByteTokenizer.EosTokenId)
+            break;
 
-            if (nextId == ByteTokenizer.EosTokenId)
-                break;
-
-            generated.Add(nextId);
-        }
-
-        return tokenizer.Decode(generated);
+        generated.Add(nextId);
     }
+
+    return tokenizer.Decode(generated);
 }
 
 static string GetOption(string[] values, string name, string fallback)
