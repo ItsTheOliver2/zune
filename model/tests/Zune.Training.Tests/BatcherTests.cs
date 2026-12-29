@@ -23,7 +23,7 @@ public sealed class BatcherTests
         Assert.Equal(new[] { 2, 2, 1 }, batches.Select(batch => batch.BatchSize));
         Assert.Equal(2, batches[0].SequenceLength);
         Assert.Equal(new[] { 1, 2 }, batches[0].InputTokenIds[0]);
-        Assert.Equal(new[] { 3, 4 }, batches[0].TargetTokenIds[0]);
+        Assert.Equal(new[] { 2, 3 }, batches[0].TargetTokenIds[0]);
         Assert.Equal(new[] { 9, 10 }, batches[2].InputTokenIds[0]);
     }
 
