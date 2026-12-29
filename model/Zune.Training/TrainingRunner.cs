@@ -77,7 +77,7 @@ public sealed class TrainingRunner
             if (!string.IsNullOrWhiteSpace(options.ValidationDatasetDirectory))
             {
                 double validationLoss = Evaluate(
-                    model, config, lossFunction, loader,
+                    model, config, loader,
                     options.ValidationDatasetDirectory, options.BatchSize,
                     options.SequenceLength, cancellationToken);
 
@@ -110,7 +110,6 @@ public sealed class TrainingRunner
     private static double Evaluate(
         ZuneTransformer model,
         ModelConfig config,
-        TorchSharp.Modules.Module<TorchSharp.Tensor, TorchSharp.Tensor> lossFunction,
         DatasetLoader loader,
         string validationDirectory,
         int batchSize,
@@ -123,8 +122,9 @@ public sealed class TrainingRunner
 
         model.eval();
         using var noGrad = no_grad();
+        using var lossFunction = CrossEntropyLoss();
         double totalLoss = 0;
-        int batchesEvaluated = 0;
+        long tokensEvaluated = 0;
 
         IEnumerable<TrainingDocument> documents = loader.LoadDirectory(validationDirectory, cancellationToken);
         IEnumerable<TrainingSequence> sequences = SequencePacker.Pack(documents, sequenceLength);
@@ -146,16 +146,17 @@ public sealed class TrainingRunner
             using var flatTargets = targetTensor.reshape(batch.BatchSize * batch.SequenceLength);
             using var loss = lossFunction.call(flatLogits, flatTargets);
 
-            totalLoss += loss.item<float>();
-            batchesEvaluated++;
+            long tokenCount = (long)batch.BatchSize * batch.SequenceLength;
+            totalLoss += loss.item<float>() * tokenCount;
+            tokensEvaluated += tokenCount;
         }
 
-        if (batchesEvaluated == 0)
+        if (tokensEvaluated == 0)
             throw new InvalidOperationException(
                 $"No validation batches were produced from '{validationDirectory}'. " +
                 "The validation files may be empty or shorter than the configured sequence length.");
 
-        return totalLoss / batchesEvaluated;
+        return totalLoss / tokensEvaluated;
     }
 
     private static void Validate(TrainingOptions options)
