@@ -1,0 +1,205 @@
+using System.Globalization;
+using TorchSharp;
+using static TorchSharp.torch;
+using Zune.Model;
+using Zune.Tokenizer;
+using Zune.Training;
+
+if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
+{
+    PrintHelp();
+    return;
+}
+
+try
+{
+    switch (args[0].ToLowerInvariant())
+    {
+        case "--version":
+        case "-v":
+        case "version":
+            Console.WriteLine("Zune CLI 0.1.0");
+            break;
+
+        case "train":
+            RunTraining(args[1..]);
+            break;
+
+        case "generate":
+            RunGeneration(args[1..]);
+            break;
+
+        case "chat":
+            RunChat(args[1..]);
+            break;
+
+        case "model":
+            if (args.Length >= 3 && args[1] == "info")
+            {
+                string path = args[2];
+                var (_, config) = ModelCheckpoint.Load(path);
+                Console.WriteLine($"Checkpoint: {Path.GetFullPath(path)}");
+                Console.WriteLine($"Vocabulary: {config.VocabularySize}");
+                Console.WriteLine($"Embedding: {config.EmbeddingDimension}");
+                Console.WriteLine($"Layers: {config.LayerCount}");
+                Console.WriteLine($"Context: {config.MaximumSequenceLength}");
+            }
+            else
+            {
+                Console.Error.WriteLine("Usage: zune model info <checkpoint>");
+                Environment.ExitCode = 2;
+            }
+            break;
+
+        default:
+            Console.Error.WriteLine($"Unknown command: {args[0]}");
+            Environment.ExitCode = 2;
+            break;
+    }
+}
+catch (Exception exception)
+{
+    Console.Error.WriteLine($"Zune error: {exception.Message}");
+    Environment.ExitCode = 1;
+}
+
+static void RunTraining(string[] arguments)
+{
+    string data = GetOption(arguments, "--data", "datasets/train");
+    string output = GetOption(arguments, "--output", "models/zune.dat");
+    int epochs = GetIntOption(arguments, "--epochs", 1);
+    int batchSize = GetIntOption(arguments, "--batch-size", 4);
+    int sequenceLength = GetIntOption(arguments, "--sequence-length", 128);
+    int maxSteps = GetIntOption(arguments, "--max-steps", 1000);
+    double learningRate = GetDoubleOption(arguments, "--learning-rate", 0.0003);
+
+    Console.WriteLine("Zune training starting (CPU backend).");
+    Console.WriteLine($"Data: {Path.GetFullPath(data)}");
+    Console.WriteLine($"Checkpoint: {Path.GetFullPath(output)}");
+
+    var runner = new TrainingRunner();
+    TrainingResult result = runner.Train(
+        new TrainingOptions
+        {
+            DatasetDirectory = data,
+            CheckpointPath = output,
+            Epochs = epochs,
+            BatchSize = batchSize,
+            SequenceLength = sequenceLength,
+            MaximumSteps = maxSteps,
+            LearningRate = learningRate
+        },
+        (step, loss) =>
+        {
+            if (step % 25 == 0 || step == 1)
+                Console.WriteLine($"step {step}: loss {loss.ToString("F4", CultureInfo.InvariantCulture)}");
+        });
+
+    Console.WriteLine($"Training complete: {result.StepsCompleted} steps, average loss {result.AverageLoss:F4}");
+    Console.WriteLine($"Saved checkpoint: {Path.GetFullPath(result.CheckpointPath)}");
+}
+
+static void RunGeneration(string[] arguments)
+{
+    if (arguments.Length < 2)
+    {
+        Console.Error.WriteLine("Usage: zune generate <checkpoint> <prompt> [--tokens 100]");
+        Environment.ExitCode = 2;
+        return;
+    }
+
+    string checkpoint = arguments[0];
+    int tokenCount = GetIntOption(arguments, "--tokens", 100);
+    string prompt = string.Join(' ', arguments.Skip(1).TakeWhile(value => value != "--tokens"));
+    Console.WriteLine(Generate(checkpoint, prompt, tokenCount));
+}
+
+static void RunChat(string[] arguments)
+{
+    string checkpoint = GetOption(arguments, "--model", "models/zune.dat");
+    Console.WriteLine("Zune experimental chat. Type /exit to quit.");
+    Console.WriteLine("This first version generates each reply independently; it does not retain chat history.");
+
+    while (true)
+    {
+        Console.Write("\nYou> ");
+        string? prompt = Console.ReadLine();
+        if (prompt is null || prompt.Equals("/exit", StringComparison.OrdinalIgnoreCase))
+            break;
+        if (string.IsNullOrWhiteSpace(prompt))
+            continue;
+
+        Console.Write("Zune> ");
+        Console.WriteLine(Generate(checkpoint, prompt, 160));
+    }
+}
+
+static string Generate(string checkpoint, string prompt, int maximumNewTokens)
+{
+    ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
+    ArgumentOutOfRangeException.ThrowIfNegative(maximumNewTokens);
+
+    var (model, config) = ModelCheckpoint.Load(checkpoint);
+    using (model)
+    using (var noGrad = no_grad())
+    {
+        var tokenizer = new ByteTokenizer();
+        var generated = tokenizer.Encode(prompt, addBos: true).ToList();
+
+        for (int i = 0; i < maximumNewTokens; i++)
+        {
+            int[] context = generated.TakeLast(config.MaximumSequenceLength).ToArray();
+            using var input = tensor(context.Select(value => (long)value).ToArray(), dtype: ScalarType.Int64)
+                .reshape(1, context.Length);
+            using var logits = model.forward(input);
+            using var lastPosition = logits.select(0, 0).select(0, logits.shape[1] - 1);
+            using var nextToken = lastPosition.argmax();
+            int nextId = checked((int)nextToken.item<long>());
+
+            if (nextId == ByteTokenizer.EosTokenId)
+                break;
+
+            generated.Add(nextId);
+        }
+
+        return tokenizer.Decode(generated);
+    }
+}
+
+static string GetOption(string[] values, string name, string fallback)
+{
+    int index = Array.IndexOf(values, name);
+    return index >= 0 && index + 1 < values.Length ? values[index + 1] : fallback;
+}
+
+static int GetIntOption(string[] values, string name, int fallback) =>
+    int.TryParse(GetOption(values, name, fallback.ToString(CultureInfo.InvariantCulture)),
+        NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+        ? value
+        : throw new ArgumentException($"Invalid integer for {name}.");
+
+static double GetDoubleOption(string[] values, string name, double fallback) =>
+    double.TryParse(GetOption(values, name, fallback.ToString(CultureInfo.InvariantCulture)),
+        NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+        ? value
+        : throw new ArgumentException($"Invalid number for {name}.");
+
+static void PrintHelp()
+{
+    Console.WriteLine("""
+        Zune - experimental local language model
+
+        Usage:
+          zune train [--data DIR] [--output FILE] [--epochs N] [--batch-size N]
+                     [--sequence-length N] [--max-steps N] [--learning-rate RATE]
+          zune generate <checkpoint> <prompt> [--tokens N]
+          zune chat [--model CHECKPOINT]
+          zune model info <checkpoint>
+
+        Defaults:
+          training data: datasets/train
+          checkpoint:    models/zune.dat
+          max steps:     1000
+          backend:       CPU
+        """);
+}
