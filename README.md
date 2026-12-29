@@ -14,17 +14,17 @@ Zune is designed to run locally or on self-hosted cloud infrastructure. The assi
 
 ## Architecture
 
-- `core/` — conversation orchestration, memory, tools, and permissions.
-- `model/` — model architecture, tokenizer, training, and evaluation.
-- `inference/` — local and remote model runtime adapters.
-- `backend/` — API and persistence.
-- `frontend/` — web, desktop, and mobile clients.
-- `deployment/` — container and deployment configuration.
-- `docs/` — architecture decisions and project documentation.
+- core/ — conversation orchestration, memory, tools, and permissions.
+- model/ — model architecture, tokenizer, training, and evaluation.
+- inference/ — local and remote model runtime adapters.
+- backend/ — API and persistence.
+- frontend/ — web, desktop, and mobile clients.
+- deployment/ — container and deployment configuration.
+- docs/ — architecture decisions and project documentation.
 
 ## Status
 
-Early planning and foundation stage. No production model or stable API is available yet.
+The original Zune Model 0.1 prototype is implemented: a byte-level tokenizer, a small PyTorch decoder-only Transformer, a training loop, checkpoint saving, and text generation. It is an experimental baseline, not a production or general-purpose chat model. See [docs/MODEL.md](docs/MODEL.md) for setup and limitations.
 
 ## License
 
