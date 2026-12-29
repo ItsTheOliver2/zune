@@ -34,7 +34,9 @@ dotnet run --project cli/Zune.Cli -- generate models/zune.dat "Once upon a time"
 dotnet run --project cli/Zune.Cli -- chat --model models/zune.dat
 ```
 
-The download script keeps validation and test files in `datasets-evaluation/`, outside the training directory. Do not move evaluation files into the training directory.
+The download script fetches the three WikiText-2 raw-v1 text splits from a static file mirror rather than paging through the Hugging Face dataset viewer API. It checks the expected file sizes and verifies the training split's SHA-256 digest. Training data is placed in `datasets/train/`; validation and test files remain in `datasets-evaluation/`, outside the training directory. Do not move evaluation files into the training directory.
+
+WikiText-2 originates from the Salesforce WikiText dataset. Preserve its attribution and applicable CC BY-SA licensing terms when redistributing the data. The downloader's static mirror is `https://cosmo.zip/pub/datasets/wikitext-2-raw/`.
 
 The first run defaults to 1 epoch, sequence length 128, batch size 4, and a 1,000-step cap. Set `--max-steps 0` to remove the step cap. Training uses the TorchSharp CPU backend.
 
