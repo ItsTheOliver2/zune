@@ -8,7 +8,7 @@ public sealed class SequencePackingTests
     [Fact]
     public void PacksShiftedInputAndTargetWindows()
     {
-        TrainingDocument document = Document(1, 2, 3, 4, 5, 6);
+        TrainingDocument document = Document(1, 2, 3, 4, 5, 6, 7);
 
         TrainingSequence[] sequences = SequencePacker.Pack(new[] { document }, 3).ToArray();
 
@@ -16,7 +16,7 @@ public sealed class SequencePackingTests
         Assert.Equal(new[] { 1, 2, 3 }, sequences[0].InputTokenIds);
         Assert.Equal(new[] { 2, 3, 4 }, sequences[0].TargetTokenIds);
         Assert.Equal(new[] { 4, 5, 6 }, sequences[1].InputTokenIds);
-        Assert.Equal(new[] { 5, 6, 0 }, sequences[1].TargetTokenIds);
+        Assert.Equal(new[] { 5, 6, 7 }, sequences[1].TargetTokenIds);
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public sealed class SequencePackingTests
         TrainingDocument[] documents =
         {
             Document(1, 2, 3),
-            Document(4, 5, 6)
+            Document(4, 5, 6, 7)
         };
 
         TrainingSequence[] sequences = SequencePacker.Pack(documents, 3).ToArray();
@@ -34,7 +34,7 @@ public sealed class SequencePackingTests
         Assert.Equal(new[] { 1, 2, 3 }, sequences[0].InputTokenIds);
         Assert.Equal(new[] { 2, 3, 4 }, sequences[0].TargetTokenIds);
         Assert.Equal(new[] { 4, 5, 6 }, sequences[1].InputTokenIds);
-        Assert.Equal(new[] { 5, 6, 0 }, sequences[1].TargetTokenIds);
+        Assert.Equal(new[] { 5, 6, 7 }, sequences[1].TargetTokenIds);
     }
 
     [Fact]
