@@ -1,4 +1,12 @@
-# Python
+# .NET
+**/bin/
+**/obj/
+
+# Rust
+**/target/
+Cargo.lock
+
+# Python prototype
 __pycache__/
 *.py[cod]
 .venv/
@@ -7,7 +15,7 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# Model artifacts and datasets (do not commit large files)
+# Model artifacts and datasets
 *.gguf
 *.safetensors
 *.pt
