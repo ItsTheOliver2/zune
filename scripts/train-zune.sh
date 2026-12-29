@@ -34,7 +34,8 @@ fi
 echo
 echo "Datasets are ready."
 echo "Language pretraining: ${TRAIN_ROOT}"
-echo "Validation/test:     ${EVAL_ROOT}/wikitext-2 (held out from training)"
+echo "Validation:          ${EVAL_ROOT}/wikitext-valid"
+echo "Test:                ${EVAL_ROOT}/wikitext-test (held out from checkpoint selection)"
 echo "Instruction data:    ${INSTRUCTION_ROOT} (not used in pretraining)"
 echo "Next:"
 echo "dotnet run --project cli/Zune.Cli -- train --data datasets/pretraining --validation-data datasets-evaluation/wikitext-valid"
