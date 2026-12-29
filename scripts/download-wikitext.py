@@ -115,7 +115,10 @@ def count_completed_rows(path: Path) -> int:
     if not path.exists():
         return 0
     with path.open("rb") as source:
-        return sum(chunk.count(b"\\n") for chunk in iter(lambda: source.read(1024 * 1024), b""))
+        return sum(
+            chunk.count(b"\n")
+            for chunk in iter(lambda: source.read(1024 * 1024), b"")
+        )
 
 
 def download_split(split: str, destination: Path) -> None:
@@ -137,7 +140,7 @@ def download_split(split: str, destination: Path) -> None:
         print(f"  Resuming {split} at row {written:,} of {total:,}...", flush=True)
 
     mode = "a" if written else "w"
-    with temporary.open(mode, encoding="utf-8", newline="\\n") as output:
+    with temporary.open(mode, encoding="utf-8", newline="\n") as output:
         while written < total:
             page_total, texts = fetch_page(split, written)
             if page_total != total:
@@ -148,7 +151,7 @@ def download_split(split: str, destination: Path) -> None:
                 )
 
             for text in texts:
-                output.write(text.replace("\\r", " ").replace("\\n", " ") + "\\n")
+                output.write(text.replace("\r", " ").replace("\n", " ") + "\n")
             written += len(texts)
             output.flush()
             print(f"    {split}: {written:,}/{total:,} rows", flush=True)
