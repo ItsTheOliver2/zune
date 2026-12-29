@@ -1,5 +1,6 @@
 using System.Globalization;
 using static TorchSharp.torch;
+using Zune.Cli;
 using Zune.Model;
 using Zune.Tokenizer;
 using Zune.Training;
@@ -114,15 +115,34 @@ static void RunGeneration(string[] arguments)
 {
     if (arguments.Length < 2)
     {
-        Console.Error.WriteLine("Usage: zune generate <checkpoint> <prompt> [--tokens 100]");
+        Console.Error.WriteLine("Usage: zune generate <checkpoint> <prompt> [--tokens N] [--temperature T] [--top-k K] [--seed N]");
         Environment.ExitCode = 2;
         return;
     }
 
     string checkpoint = arguments[0];
+    string[] optionNames = ["--tokens", "--temperature", "--top-k", "--seed"];
+    int optionStart = Array.FindIndex(arguments, 1,
+        value => optionNames.Contains(value, StringComparer.Ordinal));
+    int promptEnd = optionStart < 0 ? arguments.Length : optionStart;
+    string prompt = string.Join(' ', arguments.Skip(1).Take(promptEnd - 1));
+
     int tokenCount = GetIntOption(arguments, "--tokens", 100);
-    string prompt = string.Join(' ', arguments.Skip(1).TakeWhile(value => value != "--tokens"));
-    Console.WriteLine(Generate(checkpoint, prompt, tokenCount));
+    double temperature = GetDoubleOption(arguments, "--temperature", 0);
+    int topK = GetIntOption(arguments, "--top-k", 40);
+    int? seed = HasOption(arguments, "--seed")
+        ? GetIntOption(arguments, "--seed", 0)
+        : null;
+
+    if (tokenCount < 0)
+        throw new ArgumentOutOfRangeException("--tokens", "Token count cannot be negative.");
+    if (!double.IsFinite(temperature) || temperature < 0)
+        throw new ArgumentOutOfRangeException("--temperature", "Temperature must be a finite, non-negative number.");
+    if (topK < 0)
+        throw new ArgumentOutOfRangeException("--top-k", "Top-k cannot be negative.");
+
+    Random? random = seed.HasValue ? new Random(seed.Value) : null;
+    Console.WriteLine(Generate(checkpoint, prompt, tokenCount, temperature, topK, random));
 }
 
 static void RunChat(string[] arguments)
@@ -145,7 +165,13 @@ static void RunChat(string[] arguments)
     }
 }
 
-static string Generate(string checkpoint, string prompt, int maximumNewTokens)
+static string Generate(
+    string checkpoint,
+    string prompt,
+    int maximumNewTokens,
+    double temperature = 0,
+    int topK = 40,
+    Random? random = null)
 {
     ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
     ArgumentOutOfRangeException.ThrowIfNegative(maximumNewTokens);
@@ -164,8 +190,19 @@ static string Generate(string checkpoint, string prompt, int maximumNewTokens)
             .reshape(1, context.Length);
         using var logits = model.forward(input);
         using var lastPosition = logits.select(0, 0).select(0, logits.shape[1] - 1);
-        using var nextToken = lastPosition.argmax();
-        int nextId = checked((int)nextToken.item<long>());
+
+        int nextId;
+        if (temperature == 0)
+        {
+            using var nextToken = lastPosition.argmax();
+            nextId = checked((int)nextToken.item<long>());
+        }
+        else
+        {
+            using var cpuLogits = lastPosition.cpu();
+            float[] values = cpuLogits.data<float>().ToArray();
+            nextId = TokenSampler.Sample(values, temperature, topK, random ?? Random.Shared);
+        }
 
         if (nextId == ByteTokenizer.EosTokenId)
             break;
@@ -175,6 +212,9 @@ static string Generate(string checkpoint, string prompt, int maximumNewTokens)
 
     return tokenizer.Decode(generated);
 }
+
+static bool HasOption(string[] values, string name) =>
+    Array.IndexOf(values, name) >= 0;
 
 static string GetOption(string[] values, string name, string fallback)
 {
@@ -202,9 +242,15 @@ static void PrintHelp()
         Usage:
           zune train [--data DIR] [--validation-data DIR] [--output FILE] [--epochs N] [--batch-size N]
                      [--sequence-length N] [--max-steps N] [--learning-rate RATE]
-          zune generate <checkpoint> <prompt> [--tokens N]
+          zune generate <checkpoint> <prompt> [--tokens N] [--temperature T] [--top-k K] [--seed N]
           zune chat [--model CHECKPOINT]
           zune model info <checkpoint>
+
+        Generation:
+          temperature 0: greedy decoding (default)
+          temperature > 0: probabilistic sampling
+          top-k 40: sample only from the 40 highest-scoring next tokens; 0 disables top-k
+          seed: optional integer for repeatable sampling
 
         Defaults:
           training data: datasets/pretraining
