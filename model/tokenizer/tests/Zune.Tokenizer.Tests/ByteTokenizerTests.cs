@@ -1,3 +1,4 @@
+using Xunit;
 using Zune.Tokenizer;
 
 namespace Zune.Tokenizer.Tests;
