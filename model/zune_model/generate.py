@@ -3,12 +3,12 @@ import argparse
 from pathlib import Path
 import torch
 from .model import ModelConfig, ZuneModel
-from .tokenizer import BOS_ID, ByteTokenizer
+from .tokenizer import ByteTokenizer
 
 def main():
     parser = argparse.ArgumentParser(description="Generate text with Zune")
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--prompt", default="")
+    parser.add_argument("--prompt", default=" ", help="Text to continue; defaults to a single space")
     parser.add_argument("--tokens", type=int, default=120)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=40)
@@ -20,7 +20,7 @@ def main():
     model = ZuneModel(ModelConfig(**checkpoint["model_config"])).to(device)
     model.load_state_dict(checkpoint["model_state"])
     tokenizer = ByteTokenizer()
-    prompt = tokenizer.encode(args.prompt) or [BOS_ID]
+    prompt = tokenizer.encode(args.prompt)
     output = model.generate(torch.tensor([prompt], dtype=torch.long, device=device),
         args.tokens, args.temperature, args.top_k)
     print(tokenizer.decode(output[0].tolist()))
