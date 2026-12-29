@@ -88,7 +88,6 @@ public sealed class TrainingRunner
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.BatchSize);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.SequenceLength);
         ArgumentOutOfRangeException.ThrowIfNegative(options.MaximumSteps);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.LogEverySteps);
         if (options.LearningRate <= 0 || double.IsNaN(options.LearningRate))
             throw new ArgumentOutOfRangeException(nameof(options.LearningRate));
         if (!Directory.Exists(options.DatasetDirectory))
