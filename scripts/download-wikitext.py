@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Download WikiText-2 raw-v1 through the Hugging Face dataset viewer API.
-
-The API exposes the official dataset as paginated JSON rows, so this script
-does not need a Parquet reader or the obsolete S3 ZIP archive.
-"""
+"""Download WikiText-2 raw-v1 through the Hugging Face dataset viewer API."""
 from __future__ import annotations
 
 import concurrent.futures
@@ -32,9 +28,9 @@ def fetch_page(split: str, offset: int) -> tuple[int, list[str]]:
         "offset": offset,
         "length": PAGE_SIZE,
     })
-    url = f"{API}?{params}"
     request = urllib.request.Request(
-        url, headers={"User-Agent": "Zune-dataset-downloader/0.1"}
+        f"{API}?{params}",
+        headers={"User-Agent": "Zune-dataset-downloader/0.1"},
     )
 
     for attempt in range(RETRIES):
@@ -44,17 +40,19 @@ def fetch_page(split: str, offset: int) -> tuple[int, list[str]]:
             rows = payload.get("rows")
             total = payload.get("num_rows_total")
             if not isinstance(rows, list) or not isinstance(total, int):
-                raise RuntimeError(f"Unexpected dataset API response for {split} at {offset}")
+                raise RuntimeError(f"Unexpected API response for {split} at row {offset}")
             texts = []
             for item in rows:
                 text = item.get("row", {}).get("text")
                 if not isinstance(text, str):
-                    raise RuntimeError(f"Missing text field in {split} row at offset {offset}")
+                    raise RuntimeError(f"Missing text field in {split} at row {offset}")
                 texts.append(text)
             return total, texts
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             if attempt + 1 == RETRIES:
-                raise RuntimeError(f"Failed to download {split} rows at offset {offset}: {exc}") from exc
+                raise RuntimeError(
+                    f"Failed to download {split} rows at offset {offset}: {exc}"
+                ) from exc
             time.sleep(min(2 ** attempt, 16))
 
     raise AssertionError("unreachable")
@@ -62,44 +60,33 @@ def fetch_page(split: str, offset: int) -> tuple[int, list[str]]:
 
 def download_split(split: str, destination: Path) -> None:
     print(f"  Fetching {split} split...", flush=True)
-    total, first_page = fetch_page(split, 0)
-    pages = [(0, first_page)]
-    offsets = range(PAGE_SIZE, total, PAGE_SIZE)
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        futures = [pool.submit(fetch_page, split, offset) for offset in offsets]
-        for future in concurrent.futures.as_completed(futures):
-            page_total, texts = future.result()
-            if page_total != total:
-                raise RuntimeError(f"Dataset size changed while downloading {split}")
-            # The offset is returned separately below by preserving submission order.
-            pages.append((None, texts))
-
-    # Re-fetching offsets is unnecessary: map pages to offsets in submission order.
-    # as_completed above intentionally permits concurrency; reconstruct order from row_idx.
-    # Store the row index in each page's first returned record via a deterministic second pass.
-    # The simpler, safe route is to fetch pages in ordered map mode.
-    del pages
-
-    offsets = list(range(0, total, PAGE_SIZE))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        results = list(pool.map(lambda offset: fetch_page(split, offset), offsets))
-
+    total, _ = fetch_page(split, 0)
+    offsets = range(0, total, PAGE_SIZE)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
     written = 0
-    with temporary.open("w", encoding="utf-8", newline="\n") as output:
-        for page_total, texts in results:
-            if page_total != total:
-                raise RuntimeError(f"Dataset size changed while downloading {split}")
-            for text in texts:
-                output.write(text.replace("\r", " ").replace("\n", " ") + "\n")
-                written += 1
 
-    if written != total or written == 0:
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            with temporary.open("w", encoding="utf-8", newline="\n") as output:
+                # executor.map preserves offset order while downloading pages concurrently.
+                for page_total, texts in pool.map(
+                    lambda offset: fetch_page(split, offset), offsets
+                ):
+                    if page_total != total:
+                        raise RuntimeError(f"Dataset size changed during {split} download")
+                    for text in texts:
+                        output.write(text.replace("\r", " ").replace("\n", " ") + "\n")
+                        written += 1
+
+        if written != total or written == 0:
+            raise RuntimeError(
+                f"Incomplete {split} split: expected {total} rows, wrote {written}"
+            )
+        os.replace(temporary, destination)
+    except Exception:
         temporary.unlink(missing_ok=True)
-        raise RuntimeError(f"Incomplete {split} split: expected {total} rows, wrote {written}")
+        raise
 
-    os.replace(temporary, destination)
     print(f"  Saved {written:,} rows to {destination}", flush=True)
 
 
@@ -110,15 +97,10 @@ def main() -> int:
 
     output_dir = Path(sys.argv[1]).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    splits = {
-        "train": output_dir / "train.txt",
-        "validation": output_dir / "valid.txt",
-        "test": output_dir / "test.txt",
-    }
-
     print(f"Downloading WikiText-2 ({CONFIG}) from Hugging Face...")
-    for split, destination in splits.items():
-        download_split(split, destination)
+    download_split("train", output_dir / "train.txt")
+    download_split("validation", output_dir / "valid.txt")
+    download_split("test", output_dir / "test.txt")
     print("WikiText-2 download complete.")
     return 0
 
