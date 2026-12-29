@@ -63,7 +63,7 @@ jobs:
           APPIMAGETOOL: ${{ github.workspace }}/appimagetool.AppImage
         run: |
           ./linuxdeploy.AppImage --appimage-extract-and-run --appdir AppDir --executable gui/zune-desktop/target/release/zune-desktop --desktop-file zune.desktop --icon-file zune.svg --output appimage
-          mv Zune-*.AppImage Zune-x86_64.AppImage
+          test -f Zune-x86_64.AppImage
           chmod +x Zune-x86_64.AppImage
           file Zune-x86_64.AppImage
 
