@@ -1,9 +1,16 @@
 name: Linux AppImage
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/linux-appimage.yml"
+      - "gui/zune-desktop/**"
+      - "packaging/linux/**"
   push:
     branches:
+      - main
       - feature/linux-appimage
+      - feature/appimage-source
     tags:
       - "v*"
   workflow_dispatch:
@@ -30,14 +37,17 @@ jobs:
       - name: Build desktop application
         run: cargo build --release --manifest-path gui/zune-desktop/Cargo.toml
 
-      - name: Install linuxdeploy
+      - name: Install linuxdeploy and appimagetool
         run: |
           curl -L --fail -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          chmod +x linuxdeploy.AppImage
+          curl -L --fail -o appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x linuxdeploy.AppImage appimagetool.AppImage
 
       - name: Build AppImage from repository packaging sources
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          LINUXDEPLOY: ${{ github.workspace }}/linuxdeploy.AppImage
+          APPIMAGETOOL: ${{ github.workspace }}/appimagetool.AppImage
         run: bash packaging/linux/build-appimage.sh
 
       - name: Upload AppImage artifact
