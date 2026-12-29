@@ -1,31 +1,30 @@
 # Zune
 
-An open-source hybrid AI assistant and model project.
+An open-source AI assistant and original language-model project.
 
-Zune is designed to run locally or on self-hosted cloud infrastructure. The assistant application and language model are separate, interoperable components.
+Zune is built around its own model family. The official Zune app will load Zune models only, with local execution and self-hosted deployment as first-class options.
 
-## Principles
+## Technology
 
-- **Open source:** application source code is licensed under MIT.
-- **Hybrid deployment:** local execution and self-hosted remote inference.
-- **Model flexibility:** support existing open-weight models while developing Zune's own model.
-- **User-configurable behavior:** neutral defaults; users control tone, instructions, and preferences.
-- **Privacy and control:** conversation data and memory remain under the operator's control.
+- **Model and runtime:** C# / .NET 10
+- **Desktop GUI:** Rust
+- **Initial local protocol:** line-oriented JSON-RPC between the GUI and core process
+- **License:** MIT for Zune application source; model weights, datasets, and dependencies may have separate terms
 
-## Architecture
+## Repository layout
 
-- core/ — conversation orchestration, memory, tools, and permissions.
-- model/ — model architecture, tokenizer, training, and evaluation.
-- inference/ — local and remote model runtime adapters.
-- backend/ — API and persistence.
-- frontend/ — web, desktop, and mobile clients.
-- deployment/ — container and deployment configuration.
-- docs/ — architecture decisions and project documentation.
+- `core/` — C# tokenizer, model, training, inference, and process host.
+- `gui/zune-desktop/` — Rust desktop application.
+- `cli/` — future compiled command-line client.
+- `models/` — model metadata and local model assets (large weights are not committed).
+- `docs/` — architecture decisions, roadmap, and developer setup.
 
 ## Status
 
-The original Zune Model 0.1 prototype is implemented: a byte-level tokenizer, a small PyTorch decoder-only Transformer, a training loop, checkpoint saving, and text generation. It is an experimental baseline, not a production or general-purpose chat model. See [docs/MODEL.md](docs/MODEL.md) for setup and limitations.
+The C# foundation has started: a reversible UTF-8 byte tokenizer and a small JSON-RPC core host are being added, alongside the Rust desktop shell. The original Python/PyTorch model is retained on its prototype branch as a research reference; it is not the target runtime.
+
+No production-ready model or stable API is available yet. See [the roadmap](docs/ROADMAP.md) and [development setup](docs/DEVELOPMENT.md).
 
 ## License
 
-The Zune application and source code are licensed under the MIT License. Model weights, datasets, and third-party dependencies may have separate licenses; check their individual terms before use or redistribution.
+The Zune application and source code are licensed under the MIT License. Model weights, training datasets, and third-party dependencies may have separate licenses; check their individual terms before use or redistribution.
