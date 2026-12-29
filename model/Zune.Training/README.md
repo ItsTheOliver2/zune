@@ -1,59 +1,64 @@
-# Zune training data
+# Zune training
 
-This project provides the first local dataset-loading layer for Zune. It deliberately has no network or dataset-hosting dependency: download datasets separately, review their terms, and point the loader at the local split directory.
+This project contains the local data pipeline and the first next-token training loop for Zune.
 
-## Supported formats
+## Supported data formats
 
-- Text files (.txt): each non-empty line becomes one training document. This supports the raw WikiText split files.
-- JSON Lines (.jsonl): each line must be a JSON object containing either a non-empty text or content string, or both question and answer strings. The latter are combined as a question followed by a worked answer, which supports GSM8K.
+- Text files (.txt): each non-empty line becomes one training document.
+- JSON Lines (.jsonl): each line must be an object containing a non-empty `text` or `content` string, or both `question` and `answer` strings.
 
-Files are discovered recursively and processed in ordinal path order. Blank lines are skipped. Unsupported file extensions are ignored. Malformed or unsupported JSONL records produce an error with the file and line number instead of being silently discarded.
+Files are discovered recursively in ordinal path order. Documents are tokenized with BOS/EOS boundaries. The loader, sequence packer, and batcher are lazy; the complete dataset is not loaded into memory.
 
-Every document is encoded with the existing byte-level tokenizer and receives BOS and EOS boundary tokens. The loader yields one document at a time; it does not load the complete dataset into memory.
+## Training pipeline
 
-## Suggested local layout
+```csharp
+var tokenizer = new ByteTokenizer();
+var loader = new DatasetLoader(tokenizer);
+var documents = loader.LoadDirectory("datasets/train");
+var sequences = SequencePacker.Pack(documents, sequenceLength: 128);
+var batches = Batcher.CreateBatches(sequences, batchSize: 4);
+```
 
-    datasets/
-    ├── general-language/
-    │   └── wikitext/
-    │       ├── train/
-    │       └── validation/
-    └── mathematics/
-        └── gsm8k/
-            ├── train/
-            └── test/
+The sequence packer concatenates document token streams, preserving BOS/EOS markers. For sequence length L, it creates shifted input/target windows from L+1 tokens. The batcher groups those sequences into [batch, sequence] arrays and keeps the final partial batch by default.
 
-Use WikiText's training split for language-model training and validation split for validation. Use GSM8K's training split for math training and keep its test split exclusively for evaluation. Preserve the original dataset license and source information alongside each downloaded dataset.
+`TrainingRunner` converts each batch to TorchSharp tensors, runs the Transformer, calculates next-token cross-entropy loss, backpropagates gradients, and updates parameters with AdamW. It reports per-step loss and saves model weights plus the matching `ModelConfig`.
 
-## Example
+## End-to-end workflow
 
-    using Zune.Tokenizer;
-    using Zune.Training;
+From the repository root:
 
-    var loader = new DatasetLoader(new ByteTokenizer());
+```bash
+./scripts/train-zune.sh
+dotnet run --project cli/Zune.Cli -- train --data datasets/train --output models/zune.dat
+dotnet run --project cli/Zune.Cli -- generate models/zune.dat "Once upon a time" --tokens 100
+dotnet run --project cli/Zune.Cli -- chat --model models/zune.dat
+```
 
-    foreach (TrainingDocument document in loader.LoadDirectory(
-        "datasets/general-language/wikitext/train"))
-    {
-        Console.WriteLine($"{document.Text} ({document.TokenIds.Length} tokens)");
-    }
+The download script fetches the three WikiText-2 raw-v1 text splits from a static file mirror rather than paging through the Hugging Face dataset viewer API. It checks the expected file sizes and verifies the training split's SHA-256 digest. Training data is placed in `datasets/train/`; validation and test files remain in `datasets-evaluation/`, outside the training directory. Do not move evaluation files into the training directory.
+
+WikiText-2 originates from the Salesforce WikiText dataset. Preserve its attribution and applicable CC BY-SA licensing terms when redistributing the data. The downloader's static mirror is `https://cosmo.zip/pub/datasets/wikitext-2-raw/`.
+
+The first run defaults to 1 epoch, sequence length 128, batch size 4, and a 1,000-step cap. Set `--max-steps 0` to remove the step cap. Training uses the TorchSharp CPU backend.
+
+## Checkpoints
+
+A checkpoint is a pair of files:
+
+- `zune.dat`: TorchSharp model weights.
+- `zune.dat.json`: model architecture configuration required to reconstruct the model before loading weights.
+
+The optimizer state is not yet saved, so checkpoints are for inference rather than exact training resumption.
+
+## Limitations
+
+- This is a small randomly initialized model trained from scratch, not a pretrained foundation model.
+- Byte-level tokens represent UTF-8 bytes, not words or subword units.
+- WikiText and GSM8K are currently mixed as ordinary next-token prediction. GSM8K is not yet used for instruction fine-tuning.
+- No validation-loss loop, shuffling, CUDA backend, sampling controls, or persistent chat history yet.
+- Check dataset licenses and retain source/provenance information when redistributing data.
 
 ## Tests
 
-    dotnet test model/tests/Zune.Training.Tests/Zune.Training.Tests.csproj
-
-## Sequence packing and batching
-
-Use the loader output as the input to the sequence packer:
-
-    var documents = loader.LoadDirectory("datasets/general-language/wikitext/train");
-    var sequences = SequencePacker.Pack(documents, sequenceLength: 512);
-    var batches = Batcher.CreateBatches(sequences, batchSize: 8);
-
-The packer concatenates document token streams in their input order. BOS/EOS tokens from each document remain in the stream as boundaries. It creates windows of 513 tokens for a sequence length of 512: the first 512 tokens are model inputs and the next 512 are next-token targets. Consecutive windows overlap by one token. A final remainder that cannot form a complete window is discarded.
-
-The batcher groups sequences into [batch, sequence] input and target arrays. It keeps a final partial batch by default; pass dropLastBatch: true when a fixed batch size is required. Both components are lazy and stream their output.
-
-## Current scope
-
-The loader, sequence packer, and batcher prepare data for training. They do not yet calculate model loss, perform optimizer steps, shuffle examples, or save checkpoints.
+```bash
+dotnet test model/tests/Zune.Training.Tests/Zune.Training.Tests.csproj
+```

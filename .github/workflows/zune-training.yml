@@ -1,0 +1,29 @@
+name: Zune training pipeline
+
+on:
+  pull_request:
+    paths:
+      - "model/**"
+      - "cli/Zune.Cli/**"
+      - "scripts/train-zune.sh"
+      - ".github/workflows/zune-training.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test tokenizer
+        run: dotnet test model/tokenizer/tests/Zune.Tokenizer.Tests/Zune.Tokenizer.Tests.csproj
+      - name: Test model
+        run: dotnet test model/tests/Zune.Model.Tests/Zune.Model.Tests.csproj
+      - name: Test training pipeline
+        run: dotnet test model/tests/Zune.Training.Tests/Zune.Training.Tests.csproj
+      - name: Build CLI
+        run: dotnet build cli/Zune.Cli/Zune.Cli.csproj --configuration Release
