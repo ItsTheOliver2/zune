@@ -1,4 +1,5 @@
 using TorchSharp;
+using static TorchSharp.torch;
 using TorchSharp.Modules;
 using static TorchSharp.torch.nn;
 
