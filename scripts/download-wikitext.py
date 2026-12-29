@@ -60,8 +60,8 @@ def fetch_page(split: str, offset: int) -> tuple[int, list[str]]:
 
 def download_split(split: str, destination: Path) -> None:
     print(f"  Fetching {split} split...", flush=True)
-    total, _ = fetch_page(split, 0)
-    offsets = range(0, total, PAGE_SIZE)
+    total, first_page = fetch_page(split, 0)
+    offsets = range(PAGE_SIZE, total, PAGE_SIZE)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
     written = 0
 
