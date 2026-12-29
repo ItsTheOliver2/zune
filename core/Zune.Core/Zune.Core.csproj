@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Zune.Core</AssemblyName>
+    <RootNamespace>Zune.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Zune.Tokenizer/Zune.Tokenizer.csproj" />
+  </ItemGroup>
+</Project>
