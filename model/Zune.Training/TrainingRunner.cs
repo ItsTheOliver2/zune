@@ -41,6 +41,7 @@ public sealed class TrainingRunner
             foreach (TrainingBatch batch in batches)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                using var disposeScope = NewDisposeScope();
                 using var inputTensor = tensor(
                     batch.InputTokenIds.SelectMany(row => row).Select(value => (long)value).ToArray(),
                     dtype: ScalarType.Int64).reshape(batch.BatchSize, batch.SequenceLength);
