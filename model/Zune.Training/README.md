@@ -13,8 +13,8 @@ The current model is deliberately a small from-scratch baseline: a byte-level to
 The downloader creates separate locations:
 
 - `datasets/pretraining/wikitext-2/train.txt`: training data only.
-- `datasets-evaluation/wikitext-2/valid.txt`: validation data used to compare checkpoints.
-- `datasets-evaluation/wikitext-2/test.txt`: held-out test data; do not use it to select checkpoints.
+- `datasets-evaluation/wikitext-valid/valid.txt`: validation data used to compare checkpoints.
+- `datasets-evaluation/wikitext-test/test.txt`: held-out test data; do not use it to select checkpoints.
 - `datasets-instruction/gsm8k/train.jsonl`: reserved for a later instruction-tuning stage.
 - `datasets-evaluation/gsm8k/test.jsonl`: held-out math evaluation data.
 
@@ -29,7 +29,7 @@ From the repository root:
 
 dotnet run --project cli/Zune.Cli -- train \
   --data datasets/pretraining \
-  --validation-data datasets-evaluation/wikitext-2 \
+  --validation-data datasets-evaluation/wikitext-valid \
   --output models/zune.dat \
   --epochs 5 \
   --max-steps 5000
