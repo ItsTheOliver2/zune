@@ -54,7 +54,7 @@ public sealed class TrainingRunner
                 using var logits = model.forward(inputTensor);
                 using var flatLogits = logits.reshape(batch.BatchSize * batch.SequenceLength, config.VocabularySize);
                 using var flatTargets = targetTensor.reshape(batch.BatchSize * batch.SequenceLength);
-                using var loss = lossFunction.forward(flatLogits, flatTargets);
+                using var loss = lossFunction.call(flatLogits, flatTargets);
 
                 loss.backward();
                 optimizer.step();
