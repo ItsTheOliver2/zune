@@ -10,13 +10,13 @@ EVAL_ROOT="${ROOT}/datasets-evaluation"
 command -v curl >/dev/null || { echo "curl is required." >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is required." >&2; exit 1; }
 
-mkdir -p "${TRAIN_ROOT}/wikitext-2" "${INSTRUCTION_ROOT}" "${EVAL_ROOT}/wikitext-2" "${EVAL_ROOT}/gsm8k"
+mkdir -p "${TRAIN_ROOT}/wikitext-2" "${INSTRUCTION_ROOT}" "${EVAL_ROOT}/wikitext-valid" "${EVAL_ROOT}/wikitext-test" "${EVAL_ROOT}/gsm8k"
 
 echo "Downloading WikiText-2 (raw-v1)..."
 python3 "${ROOT}/scripts/download-wikitext.py" "${ROOT}/.dataset-downloads/wikitext-2"
 cp "${ROOT}/.dataset-downloads/wikitext-2/train.txt" "${TRAIN_ROOT}/wikitext-2/train.txt"
-cp "${ROOT}/.dataset-downloads/wikitext-2/valid.txt" "${EVAL_ROOT}/wikitext-2/valid.txt"
-cp "${ROOT}/.dataset-downloads/wikitext-2/test.txt" "${EVAL_ROOT}/wikitext-2/test.txt"
+cp "${ROOT}/.dataset-downloads/wikitext-2/valid.txt" "${EVAL_ROOT}/wikitext-valid/valid.txt"
+cp "${ROOT}/.dataset-downloads/wikitext-2/test.txt" "${EVAL_ROOT}/wikitext-test/test.txt"
 
 echo "Downloading GSM8K JSONL (kept separate for a later instruction-tuning stage)..."
 curl --fail --location --retry 3 \
@@ -37,4 +37,4 @@ echo "Language pretraining: ${TRAIN_ROOT}"
 echo "Validation/test:     ${EVAL_ROOT}/wikitext-2 (held out from training)"
 echo "Instruction data:    ${INSTRUCTION_ROOT} (not used in pretraining)"
 echo "Next:"
-echo "dotnet run --project cli/Zune.Cli -- train --data datasets/pretraining --validation-data datasets-evaluation/wikitext-2"
+echo "dotnet run --project cli/Zune.Cli -- train --data datasets/pretraining --validation-data datasets-evaluation/wikitext-valid"
