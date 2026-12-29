@@ -1,3 +1,4 @@
+using Xunit;
 using Zune.Model;
 using Zune.Training;
 
