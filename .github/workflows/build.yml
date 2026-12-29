@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  dotnet:
+    name: Build C# core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build core
+        run: dotnet build core/Zune.Core/Zune.Core.csproj --configuration Release
+
+  rust:
+    name: Check Rust desktop app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check desktop app
+        run: cargo check --manifest-path gui/zune-desktop/Cargo.toml
