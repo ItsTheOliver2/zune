@@ -1,61 +1,66 @@
 # Zune training
 
-This project contains the local data pipeline and the first next-token training loop for Zune.
+This project contains Zune's local data pipeline, next-token pretraining loop, and held-out validation.
 
-## Supported data formats
+## The first curriculum: language pretraining
 
-- Text files (.txt): each non-empty line becomes one training document.
-- JSON Lines (.jsonl): each line must be an object containing a non-empty `text` or `content` string, or both `question` and `answer` strings.
+Start with WikiText-2 only. It is a general-language corpus, so it is a more appropriate first lesson than mixing in question/answer math records. GSM8K is downloaded into a separate instruction-data directory and is reserved for a later supervised fine-tuning stage; it is not included in this pretraining run.
 
-Files are discovered recursively in ordinal path order. Documents are tokenized with BOS/EOS boundaries. The loader, sequence packer, and batcher are lazy; the complete dataset is not loaded into memory.
+The current model is deliberately a small from-scratch baseline: a byte-level tokenizer, a 2-layer decoder-only Transformer, and a 128-dimensional embedding. It is useful for validating the pipeline, not for producing assistant-quality conversation. Do not interpret a few thousand steps as a finished language model.
 
-## Training pipeline
+## Dataset layout
 
-```csharp
-var tokenizer = new ByteTokenizer();
-var loader = new DatasetLoader(tokenizer);
-var documents = loader.LoadDirectory("datasets/train");
-var sequences = SequencePacker.Pack(documents, sequenceLength: 128);
-var batches = Batcher.CreateBatches(sequences, batchSize: 4);
-```
+The downloader creates separate locations:
 
-The sequence packer concatenates document token streams, preserving BOS/EOS markers. For sequence length L, it creates shifted input/target windows from L+1 tokens. The batcher groups those sequences into [batch, sequence] arrays and keeps the final partial batch by default.
+- `datasets/pretraining/wikitext-2/train.txt`: training data only.
+- `datasets-evaluation/wikitext-valid/valid.txt`: validation data used to compare checkpoints.
+- `datasets-evaluation/wikitext-test/test.txt`: held-out test data; do not use it to select checkpoints.
+- `datasets-instruction/gsm8k/train.jsonl`: reserved for a later instruction-tuning stage.
+- `datasets-evaluation/gsm8k/test.jsonl`: held-out math evaluation data.
 
-`TrainingRunner` converts each batch to TorchSharp tensors, runs the Transformer, calculates next-token cross-entropy loss, backpropagates gradients, and updates parameters with AdamW. It reports per-step loss and saves model weights plus the matching `ModelConfig`.
+Supported files are plain text (.txt), where each non-empty line is a document, and JSON Lines (.jsonl), where records contain `text` or `content`, or `question` and `answer`. Files are read lazily and discovered recursively in ordinal path order. Documents are tokenized with BOS/EOS boundaries.
 
-## End-to-end workflow
+## Train and validate
 
 From the repository root:
 
 ```bash
 ./scripts/train-zune.sh
-dotnet run --project cli/Zune.Cli -- train --data datasets/train --output models/zune.dat
-dotnet run --project cli/Zune.Cli -- generate models/zune.dat "Once upon a time" --tokens 100
-dotnet run --project cli/Zune.Cli -- chat --model models/zune.dat
+
+dotnet run --project cli/Zune.Cli -- train \
+  --data datasets/pretraining \
+  --validation-data datasets-evaluation/wikitext-valid \
+  --output models/zune.dat \
+  --epochs 5 \
+  --max-steps 5000
 ```
 
-The download script fetches the three WikiText-2 raw-v1 text splits from a static file mirror rather than paging through the Hugging Face dataset viewer API. It checks the expected file sizes and verifies the training split's SHA-256 digest. Training data is placed in `datasets/train/`; validation and test files remain in `datasets-evaluation/`, outside the training directory. Do not move evaluation files into the training directory.
+The defaults remain conservative: one epoch, sequence length 128, batch size 4, and a 1,000-step cap. Increase the step budget gradually and watch both losses. Training loss should generally trend down; validation loss should also improve. If training loss keeps falling while validation loss rises, Zune is overfitting. The trainer evaluates after each epoch and saves the checkpoint with the lowest validation loss. Without `--validation-data`, it saves the final model instead.
 
-WikiText-2 originates from the Salesforce WikiText dataset. Preserve its attribution and applicable CC BY-SA licensing terms when redistributing the data. The downloader's static mirror is `https://cosmo.zip/pub/datasets/wikitext-2-raw/`.
+The test split is deliberately not used for checkpoint selection. Use it only for a final evaluation after choosing the model.
 
-The first run defaults to 1 epoch, sequence length 128, batch size 4, and a 1,000-step cap. Set `--max-steps 0` to remove the step cap. Training uses the TorchSharp CPU backend.
+## Pipeline details
 
-## Checkpoints
+- The loader streams local TXT and JSONL files.
+- The sequence packer makes shifted next-token windows of length L from L+1 tokens.
+- The batcher groups windows into [batch, sequence] arrays.
+- The trainer uses cross-entropy loss and AdamW.
+- Validation runs in evaluation mode without gradient updates and reports token-weighted average cross-entropy loss.
 
-A checkpoint is a pair of files:
+WikiText-2 originates from the Salesforce WikiText dataset. Preserve its attribution and applicable CC BY-SA licensing terms when redistributing the data. The downloader uses the static mirror `https://cosmo.zip/pub/datasets/wikitext-2-raw/`.
 
-- `zune.dat`: TorchSharp model weights.
-- `zune.dat.json`: model architecture configuration required to reconstruct the model before loading weights.
+## Checkpoints and current limitations
 
-The optimizer state is not yet saved, so checkpoints are for inference rather than exact training resumption.
+A checkpoint consists of `zune.dat` weights and `zune.dat.json` architecture configuration. Optimizer state is not saved, so this is not yet an exact training-resume checkpoint.
 
-## Limitations
+Still to come:
 
-- This is a small randomly initialized model trained from scratch, not a pretrained foundation model.
-- Byte-level tokens represent UTF-8 bytes, not words or subword units.
-- WikiText and GSM8K are currently mixed as ordinary next-token prediction. GSM8K is not yet used for instruction fine-tuning.
-- No validation-loss loop, shuffling, CUDA backend, sampling controls, or persistent chat history yet.
-- Check dataset licenses and retain source/provenance information when redistributing data.
+- A subword tokenizer (byte-level tokens make language learning inefficient).
+- Dataset shuffling and reproducible train/validation metrics.
+- Optimizer-state resume and learning-rate scheduling.
+- Larger model configurations and GPU/CUDA support.
+- Instruction fine-tuning on a curated, licensed question/answer dataset.
+- Sampling controls and better chat behavior.
 
 ## Tests
 

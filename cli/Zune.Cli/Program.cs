@@ -66,7 +66,8 @@ catch (Exception exception)
 
 static void RunTraining(string[] arguments)
 {
-    string data = GetOption(arguments, "--data", "datasets/train");
+    string data = GetOption(arguments, "--data", "datasets/pretraining");
+    string validationData = GetOption(arguments, "--validation-data", "");
     string output = GetOption(arguments, "--output", "models/zune.dat");
     int epochs = GetIntOption(arguments, "--epochs", 1);
     int batchSize = GetIntOption(arguments, "--batch-size", 4);
@@ -75,7 +76,9 @@ static void RunTraining(string[] arguments)
     double learningRate = GetDoubleOption(arguments, "--learning-rate", 0.0003);
 
     Console.WriteLine("Zune training starting (CPU backend).");
-    Console.WriteLine($"Data: {Path.GetFullPath(data)}");
+    Console.WriteLine($"Training data: {Path.GetFullPath(data)}");
+    if (!string.IsNullOrWhiteSpace(validationData))
+        Console.WriteLine($"Validation data: {Path.GetFullPath(validationData)}");
     Console.WriteLine($"Checkpoint: {Path.GetFullPath(output)}");
 
     var runner = new TrainingRunner();
@@ -83,6 +86,7 @@ static void RunTraining(string[] arguments)
         new TrainingOptions
         {
             DatasetDirectory = data,
+            ValidationDatasetDirectory = string.IsNullOrWhiteSpace(validationData) ? null : validationData,
             CheckpointPath = output,
             Epochs = epochs,
             BatchSize = batchSize,
@@ -93,10 +97,16 @@ static void RunTraining(string[] arguments)
         (step, loss) =>
         {
             if (step % 25 == 0 || step == 1)
-                Console.WriteLine($"step {step}: loss {loss.ToString("F4", CultureInfo.InvariantCulture)}");
+                Console.WriteLine($"step {step}: train loss {loss.ToString("F4", CultureInfo.InvariantCulture)}");
+        },
+        (epoch, loss) =>
+        {
+            Console.WriteLine($"epoch {epoch}: validation loss {loss.ToString("F4", CultureInfo.InvariantCulture)}");
         });
 
-    Console.WriteLine($"Training complete: {result.StepsCompleted} steps, average loss {result.AverageLoss:F4}");
+    Console.WriteLine($"Training complete: {result.StepsCompleted} steps, average train loss {result.AverageLoss:F4}");
+    if (result.BestValidationLoss is double validationLoss)
+        Console.WriteLine($"Best validation loss: {validationLoss:F4}");
     Console.WriteLine($"Saved checkpoint: {Path.GetFullPath(result.CheckpointPath)}");
 }
 
@@ -190,14 +200,14 @@ static void PrintHelp()
         Zune - experimental local language model
 
         Usage:
-          zune train [--data DIR] [--output FILE] [--epochs N] [--batch-size N]
+          zune train [--data DIR] [--validation-data DIR] [--output FILE] [--epochs N] [--batch-size N]
                      [--sequence-length N] [--max-steps N] [--learning-rate RATE]
           zune generate <checkpoint> <prompt> [--tokens N]
           zune chat [--model CHECKPOINT]
           zune model info <checkpoint>
 
         Defaults:
-          training data: datasets/train
+          training data: datasets/pretraining
           checkpoint:    models/zune.dat
           max steps:     1000
           backend:       CPU
