@@ -42,4 +42,18 @@ Use WikiText's training split for language-model training and validation split f
 
     dotnet test model/tests/Zune.Training.Tests/Zune.Training.Tests.csproj
 
-This is a data-loading foundation, not the training loop. Sequence packing, batching, next-token labels, loss calculation, and optimizer steps will be added separately.
+## Sequence packing and batching
+
+Use the loader output as the input to the sequence packer:
+
+    var documents = loader.LoadDirectory("datasets/general-language/wikitext/train");
+    var sequences = SequencePacker.Pack(documents, sequenceLength: 512);
+    var batches = Batcher.CreateBatches(sequences, batchSize: 8);
+
+The packer concatenates document token streams in their input order. BOS/EOS tokens from each document remain in the stream as boundaries. It creates windows of 513 tokens for a sequence length of 512: the first 512 tokens are model inputs and the next 512 are next-token targets. Consecutive windows overlap by one token. A final remainder that cannot form a complete window is discarded.
+
+The batcher groups sequences into [batch, sequence] input and target arrays. It keeps a final partial batch by default; pass dropLastBatch: true when a fixed batch size is required. Both components are lazy and stream their output.
+
+## Current scope
+
+The loader, sequence packer, and batcher prepare data for training. They do not yet calculate model loss, perform optimizer steps, shuffle examples, or save checkpoints.
