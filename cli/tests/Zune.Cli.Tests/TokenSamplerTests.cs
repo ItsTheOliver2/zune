@@ -1,3 +1,4 @@
+using Xunit;
 using Zune.Cli;
 
 namespace Zune.Cli.Tests;
