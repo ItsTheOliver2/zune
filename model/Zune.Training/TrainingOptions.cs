@@ -9,5 +9,4 @@ public sealed record TrainingOptions
     public int SequenceLength { get; init; } = 128;
     public int MaximumSteps { get; init; } = 1000;
     public double LearningRate { get; init; } = 0.0003;
-    public int LogEverySteps { get; init; } = 25;
 }
