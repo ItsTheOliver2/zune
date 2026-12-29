@@ -17,6 +17,9 @@ venv/
 *.model
 *.tok
 datasets/
+datasets-evaluation/
+.dataset-downloads/
+models/
 checkpoints/
 runs/
 
