@@ -11,19 +11,25 @@ public sealed class TrainingRunnerTests
     {
         string root = Path.Combine(Path.GetTempPath(), $"zune-training-{Guid.NewGuid():N}");
         string dataDirectory = Path.Combine(root, "data");
+        string validationDirectory = Path.Combine(root, "validation");
         string checkpoint = Path.Combine(root, "models", "test-model.dat");
         Directory.CreateDirectory(dataDirectory);
+        Directory.CreateDirectory(validationDirectory);
 
         try
         {
             File.WriteAllText(Path.Combine(dataDirectory, "tiny.txt"),
                 "Zune learns one tiny training example.\nA second short line gives it more tokens.");
 
+            File.WriteAllText(Path.Combine(validationDirectory, "held-out.txt"),
+                "This validation sentence was never used for gradient updates.");
+
             var runner = new TrainingRunner();
             TrainingResult result = runner.Train(
                 new TrainingOptions
                 {
                     DatasetDirectory = dataDirectory,
+                    ValidationDatasetDirectory = validationDirectory,
                     CheckpointPath = checkpoint,
                     Epochs = 1,
                     BatchSize = 1,
@@ -33,6 +39,8 @@ public sealed class TrainingRunnerTests
                 });
 
             Assert.Equal(1, result.StepsCompleted);
+            Assert.NotNull(result.BestValidationLoss);
+            Assert.True(double.IsFinite(result.BestValidationLoss.Value));
             Assert.True(File.Exists(checkpoint));
             Assert.True(File.Exists(checkpoint + ".json"));
 
