@@ -13,10 +13,11 @@
 - [ ] Add tests and setup documentation.
 
 ## Phase 2 — Zune model prototype
-- [ ] Select tokenizer design and establish a training-data policy.
-- [ ] Implement a small decoder-only Transformer in PyTorch.
-- [ ] Add training, checkpointing, and evaluation scripts.
-- [ ] Publish reproducible experiment notes.
+- [x] Select a first tokenizer design and establish basic data-use guidance.
+- [x] Implement a small decoder-only Transformer in PyTorch.
+- [x] Add a basic training loop, checkpointing, and text generation.
+- [ ] Add a robust held-out evaluation pipeline and reproducible experiment reports.
+- [ ] Run and document the first training experiment.
 
 ## Phase 3 — Hybrid deployment
 - [ ] Add self-hosted remote inference.
